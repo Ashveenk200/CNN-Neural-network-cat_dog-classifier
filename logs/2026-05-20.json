@@ -1,0 +1,172 @@
+[
+    {
+        "filename": "163303_8.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:33:03",
+        "image_size": [
+            470,
+            500
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "163342_10.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:33:42",
+        "image_size": [
+            269,
+            293
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "163352_85.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:33:52",
+        "image_size": [
+            224,
+            244
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "163403_8837.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:34:03",
+        "image_size": [
+            500,
+            375
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "164908_8837.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:49:08",
+        "image_size": [
+            500,
+            375
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "164934_10.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:49:34",
+        "image_size": [
+            269,
+            293
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "165046_10.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:50:46",
+        "image_size": [
+            269,
+            293
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "165543_10.jpg",
+        "prediction": "Dog \ud83d\udc36",
+        "upload_time": "2026-05-20 16:55:43",
+        "image_size": [
+            269,
+            293
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "165555_8.jpg",
+        "prediction": "Dog \ud83d\udc36",
+        "upload_time": "2026-05-20 16:55:55",
+        "image_size": [
+            470,
+            500
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "165613_10016.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 16:56:13",
+        "image_size": [
+            180,
+            198
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "170311_10016.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 17:03:12",
+        "image_size": [
+            180,
+            198
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "170324_1.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 17:03:24",
+        "image_size": [
+            300,
+            281
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "170349_1.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 17:03:49",
+        "image_size": [
+            300,
+            281
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "170643_1.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 17:06:43",
+        "image_size": [
+            300,
+            281
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "170705_1.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 17:07:05",
+        "image_size": [
+            300,
+            281
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "171331_10002.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 17:13:32",
+        "image_size": [
+            500,
+            471
+        ],
+        "image_format": "JPEG"
+    },
+    {
+        "filename": "202833_9.jpg",
+        "prediction": "Cat \ud83d\udc31",
+        "upload_time": "2026-05-20 20:28:44",
+        "image_size": [
+            369,
+            500
+        ],
+        "image_format": "JPEG"
+    }
+]
