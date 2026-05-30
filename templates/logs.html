@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetSense — Prediction Logs</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #111118;
+            --surface2: #1a1a24;
+            --surface3: #22222f;
+            --border: rgba(255,255,255,0.07);
+            --border-hover: rgba(255,255,255,0.13);
+            --cat: #f97ef7;
+            --dog: #7ef9c4;
+            --accent: #c8b8ff;
+            --text: #e8e8f0;
+            --muted: #6b6b80;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            min-height: 100vh;
+            font-family: 'DM Mono', monospace;
+            color: var(--text);
+            overflow-x: hidden;
+            cursor: none;
+        }
+
+        /* Cursor */
+        .cursor {
+            width: 12px; height: 12px;
+            background: var(--accent);
+            border-radius: 50%;
+            position: fixed; top: 0; left: 0;
+            pointer-events: none;
+            z-index: 9999;
+            mix-blend-mode: difference;
+        }
+        .cursor-ring {
+            width: 36px; height: 36px;
+            border: 1px solid rgba(200,184,255,0.4);
+            border-radius: 50%;
+            position: fixed; top: 0; left: 0;
+            pointer-events: none;
+            z-index: 9998;
+            transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        /* Noise */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none; z-index: 1000; opacity: 0.5;
+        }
+
+        /* Grid lines */
+        body::after {
+            content: '';
+            position: fixed; inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+        }
+
+        /* Orbs */
+        .orb {
+            position: fixed; border-radius: 50%;
+            filter: blur(80px); pointer-events: none;
+            animation: drift 12s ease-in-out infinite alternate;
+        }
+        .orb-1 {
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(249,126,247,0.07), transparent 70%);
+            top: -100px; right: -100px; animation-duration: 14s;
+        }
+        .orb-2 {
+            width: 350px; height: 350px;
+            background: radial-gradient(circle, rgba(126,249,196,0.05), transparent 70%);
+            bottom: -80px; left: -80px; animation-duration: 10s; animation-delay: -5s;
+        }
+        @keyframes drift {
+            from { transform: translate(0, 0) scale(1); }
+            to { transform: translate(30px, 20px) scale(1.05); }
+        }
+
+        /* Layout */
+        .page {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative; z-index: 10;
+        }
+
+        /* Header */
+        header {
+            padding: 28px 48px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            font-family: 'Syne', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .logo-dot {
+            width: 8px; height: 8px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.7); }
+        }
+
+        .back-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            font-size: 12px;
+            color: var(--muted);
+            border: 1px solid var(--border);
+            padding: 8px 18px;
+            border-radius: 100px;
+            transition: all 0.25s;
+            letter-spacing: 0.06em;
+        }
+        .back-btn:hover {
+            color: var(--text);
+            border-color: rgba(200,184,255,0.3);
+            background: rgba(200,184,255,0.05);
+        }
+        .back-btn span { font-size: 14px; }
+
+        /* Main */
+        main {
+            flex: 1;
+            padding: 48px 48px 60px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Page title */
+        .page-title {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            margin-bottom: 40px;
+            animation: fadeUp 0.5s ease both;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .title-left h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: 40px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+        .title-left h1 em {
+            font-style: normal;
+            color: var(--accent);
+        }
+        .title-left p {
+            font-size: 12px;
+            color: var(--muted);
+            letter-spacing: 0.05em;
+        }
+
+        /* Summary pills */
+        .summary-pills {
+            display: flex;
+            gap: 10px;
+        }
+        .pill {
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 8px 18px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface);
+        }
+        .pill-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+        }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            animation: fadeUp 0.5s 0.05s ease both;
+        }
+        .search-wrap {
+            flex: 1;
+            max-width: 320px;
+            position: relative;
+        }
+        .search-wrap input {
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px 10px 36px;
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.2s;
+            letter-spacing: 0.03em;
+        }
+        .search-wrap input::placeholder { color: var(--muted); }
+        .search-wrap input:focus { border-color: rgba(200,184,255,0.3); }
+        .search-icon {
+            position: absolute;
+            left: 12px; top: 50%;
+            transform: translateY(-50%);
+            font-size: 13px;
+            color: var(--muted);
+            pointer-events: none;
+        }
+
+        .filter-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 16px;
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            color: var(--muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 0.05em;
+        }
+        .filter-btn:hover, .filter-btn.active {
+            color: var(--text);
+            border-color: rgba(200,184,255,0.3);
+        }
+        .filter-btn.active { background: rgba(200,184,255,0.08); color: var(--accent); }
+        .filter-btn.cat-active { border-color: rgba(249,126,247,0.3); color: var(--cat); background: rgba(249,126,247,0.05); }
+        .filter-btn.dog-active { border-color: rgba(126,249,196,0.3); color: var(--dog); background: rgba(126,249,196,0.05); }
+
+        .spacer { flex: 1; }
+
+        .count-badge {
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 100px;
+            background: var(--surface);
+        }
+        .count-badge span { color: var(--accent); }
+
+        /* Table container */
+        .table-wrap {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            overflow: hidden;
+            animation: fadeUp 0.5s 0.1s ease both;
+            position: relative;
+        }
+        .table-wrap::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            opacity: 0.4;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead tr {
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            padding: 16px 20px;
+            text-align: left;
+            font-size: 10px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--muted);
+            font-weight: 400;
+            white-space: nowrap;
+            background: var(--surface);
+        }
+        th:first-child { padding-left: 24px; }
+        th:last-child { padding-right: 24px; }
+
+        tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+            animation: rowIn 0.4s ease both;
+        }
+        tbody tr:last-child { border-bottom: none; }
+        tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+        @keyframes rowIn {
+            from { opacity: 0; transform: translateX(-8px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        tbody tr:nth-child(1) { animation-delay: 0.12s; }
+        tbody tr:nth-child(2) { animation-delay: 0.16s; }
+        tbody tr:nth-child(3) { animation-delay: 0.20s; }
+        tbody tr:nth-child(4) { animation-delay: 0.24s; }
+        tbody tr:nth-child(5) { animation-delay: 0.28s; }
+        tbody tr:nth-child(n+6) { animation-delay: 0.30s; }
+
+        td {
+            padding: 16px 20px;
+            font-size: 12px;
+            color: var(--text);
+            vertical-align: middle;
+        }
+        td:first-child { padding-left: 24px; }
+        td:last-child { padding-right: 24px; }
+
+        /* Image cell */
+        .img-cell {
+            display: flex;
+            align-items: center;
+            gap: 0;
+        }
+        .thumb-wrap {
+            width: 64px; height: 64px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            flex-shrink: 0;
+            position: relative;
+        }
+        .thumb-wrap img {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.3s ease;
+        }
+        tbody tr:hover .thumb-wrap img { transform: scale(1.08); }
+
+        /* Prediction badge */
+        .pred-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 100px;
+            font-size: 11px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .pred-badge.dog {
+            background: rgba(126,249,196,0.1);
+            border: 1px solid rgba(126,249,196,0.25);
+            color: var(--dog);
+        }
+        .pred-badge.cat {
+            background: rgba(249,126,247,0.1);
+            border: 1px solid rgba(249,126,247,0.25);
+            color: var(--cat);
+        }
+        .pred-badge::before {
+            content: '';
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        /* Filename cell */
+        .filename {
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--text);
+        }
+
+        /* Muted cells */
+        .muted-cell {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        /* Log file cell */
+        .log-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 11px;
+            color: var(--muted);
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Row index */
+        .row-index {
+            font-size: 11px;
+            color: var(--muted);
+            opacity: 0.4;
+        }
+
+        /* Empty state */
+        .empty-state {
+            padding: 100px 40px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        .empty-icon {
+            font-size: 52px;
+            opacity: 0.3;
+        }
+        .empty-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--muted);
+        }
+        .empty-sub {
+            font-size: 12px;
+            color: var(--muted);
+            opacity: 0.6;
+            letter-spacing: 0.05em;
+        }
+
+        /* Footer */
+        footer {
+            padding: 24px 48px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .footer-left {
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .status-dot {
+            width: 6px; height: 6px;
+            background: var(--dog);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+        @media (max-width: 900px) {
+            header, main, footer { padding-left: 20px; padding-right: 20px; }
+            main { padding-top: 32px; }
+            .page-title { flex-direction: column; align-items: flex-start; gap: 16px; }
+            .title-left h1 { font-size: 28px; }
+            .summary-pills { flex-wrap: wrap; }
+            .table-wrap { overflow-x: auto; }
+            .toolbar { flex-wrap: wrap; }
+            .search-wrap { max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="cursor" id="cursor"></div>
+    <div class="cursor-ring" id="cursorRing"></div>
+
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <div class="page">
+
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <div class="logo-dot"></div>
+                PetSense
+            </div>
+            <a href="/" class="back-btn">
+                <span>←</span> Back to Classifier
+            </a>
+        </header>
+
+        <!-- Main -->
+        <main>
+
+            <!-- Page title -->
+            <div class="page-title">
+                <div class="title-left">
+                    <h1>Prediction <em>Logs</em></h1>
+                    <p>All classification events — sorted by most recent</p>
+                </div>
+
+                {% if logs %}
+                <div class="summary-pills">
+                    <div class="pill">
+                        <div class="pill-dot" style="background: var(--accent)"></div>
+                        <span id="totalCount">{{ logs|length }} total</span>
+                    </div>
+                    <div class="pill">
+                        <div class="pill-dot" style="background: var(--cat)"></div>
+                        <span id="catCount">— cats</span>
+                    </div>
+                    <div class="pill">
+                        <div class="pill-dot" style="background: var(--dog)"></div>
+                        <span id="dogCount">— dogs</span>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if logs %}
+
+            <!-- Toolbar -->
+            <div class="toolbar">
+                <div class="search-wrap">
+                    <span class="search-icon">⌕</span>
+                    <input type="text" id="searchInput" placeholder="Search filename, format...">
+                </div>
+                <button class="filter-btn active" id="filterAll" onclick="setFilter('all')">All</button>
+                <button class="filter-btn" id="filterCat" onclick="setFilter('cat')">🐱 Cats</button>
+                <button class="filter-btn" id="filterDog" onclick="setFilter('dog')">🐶 Dogs</button>
+                <div class="spacer"></div>
+                <div class="count-badge">Showing <span id="showingCount">{{ logs|length }}</span> entries</div>
+            </div>
+
+            <!-- Table -->
+            <div class="table-wrap">
+                <table id="logsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Image</th>
+                            <th>Filename</th>
+                            <th>Prediction</th>
+                            <th>Upload Time</th>
+                            <th>Dimensions</th>
+                            <th>Format</th>
+                            <th>Log File</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        {% for log in logs %}
+                        <tr data-prediction="{{ log.prediction|lower }}">
+                            <td><span class="row-index">{{ loop.index }}</span></td>
+                            <td>
+                                <div class="img-cell">
+                                    <div class="thumb-wrap">
+                                        <img src="{{ url_for('static', filename='uploads/' + log.filename) }}"
+                                        alt="{{ log.filename }}"
+                                        loading="lazy">
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="filename" title="{{ log.filename }}">{{ log.filename }}</div>
+                            </td>
+                            <td>
+                                {% if "Dog" in log.prediction %}
+                                    <span class="pred-badge dog">{{ log.prediction }}</span>
+                                {% else %}
+                                    <span class="pred-badge cat">{{ log.prediction }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="muted-cell">{{ log.upload_time }}</td>
+                            <td class="muted-cell">{{ log.image_size }}</td>
+                            <td class="muted-cell">{{ log.image_format }}</td>
+                            <td>
+                                <div class="log-chip" title="{{ log.log_file }}">
+                                    ⬡ {{ log.log_file }}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% else %}
+
+            <div class="table-wrap">
+                <div class="empty-state">
+                    <div class="empty-icon">🚫</div>
+                    <div class="empty-title">No logs found</div>
+                    <div class="empty-sub">Start classifying images to see results here</div>
+                </div>
+            </div>
+
+            {% endif %}
+
+        </main>
+
+        <!-- Footer -->
+        <footer>
+            <div class="footer-left">© 2025 PetSense — AI Vision Classifier</div>
+            <div class="status-pill">
+                <div class="status-dot"></div>
+                All systems operational
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        // Cursor
+        const cursor = document.getElementById('cursor');
+        const ring = document.getElementById('cursorRing');
+        document.addEventListener('mousemove', e => {
+            cursor.style.transform = `translate(${e.clientX - 6}px, ${e.clientY - 6}px)`;
+            ring.style.transform = `translate(${e.clientX - 18}px, ${e.clientY - 18}px)`;
+        });
+
+        // Count summary
+        const rows = document.querySelectorAll('#tableBody tr');
+        let cats = 0, dogs = 0;
+        rows.forEach(r => {
+            const p = r.dataset.prediction || '';
+            if (p.includes('cat')) cats++;
+            if (p.includes('dog')) dogs++;
+        });
+        if (document.getElementById('catCount')) {
+            document.getElementById('catCount').textContent = cats + ' cats';
+            document.getElementById('dogCount').textContent = dogs + ' dogs';
+        }
+
+        // Filter
+        let currentFilter = 'all';
+        let currentSearch = '';
+
+        function setFilter(type) {
+            currentFilter = type;
+            document.getElementById('filterAll').className = 'filter-btn' + (type === 'all' ? ' active' : '');
+            document.getElementById('filterCat').className = 'filter-btn' + (type === 'cat' ? ' cat-active' : '');
+            document.getElementById('filterDog').className = 'filter-btn' + (type === 'dog' ? ' dog-active' : '');
+            applyFilters();
+        }
+
+        document.getElementById('searchInput')?.addEventListener('input', e => {
+            currentSearch = e.target.value.toLowerCase();
+            applyFilters();
+        });
+
+        function applyFilters() {
+            let visible = 0;
+            rows.forEach(row => {
+                const pred = row.dataset.prediction || '';
+                const text = row.textContent.toLowerCase();
+                const matchFilter = currentFilter === 'all' || pred.includes(currentFilter);
+                const matchSearch = !currentSearch || text.includes(currentSearch);
+                const show = matchFilter && matchSearch;
+                row.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+            const sc = document.getElementById('showingCount');
+            if (sc) sc.textContent = visible;
+        }
+    </script>
+</body>
+</html>

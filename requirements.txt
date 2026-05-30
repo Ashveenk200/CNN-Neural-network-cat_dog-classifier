@@ -1,0 +1,9 @@
+flask==3.1.2
+#tensorflow==2.21.0
+numpy==2.4.5
+pillow==11.3.0
+scikit-learn==1.8.0
+joblib==1.5.3
+opencv-python
+matplotlib
+tensorflow-cpu==2.15.0

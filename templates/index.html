@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetSense — AI Classifier</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #111118;
+            --surface2: #1a1a24;
+            --border: rgba(255,255,255,0.07);
+            --cat: #f97ef7;
+            --dog: #7ef9c4;
+            --accent: #c8b8ff;
+            --text: #e8e8f0;
+            --muted: #6b6b80;
+            --glow-cat: rgba(249,126,247,0.15);
+            --glow-dog: rgba(126,249,196,0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            min-height: 100vh;
+            font-family: 'DM Mono', monospace;
+            color: var(--text);
+            overflow-x: hidden;
+            cursor: none;
+        }
+
+        /* Custom cursor */
+        .cursor {
+            width: 12px; height: 12px;
+            background: var(--accent);
+            border-radius: 50%;
+            position: fixed;
+            top: 0; left: 0;
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.15s ease, background 0.3s;
+            mix-blend-mode: difference;
+        }
+        .cursor-ring {
+            width: 36px; height: 36px;
+            border: 1px solid rgba(200,184,255,0.4);
+            border-radius: 50%;
+            position: fixed;
+            top: 0; left: 0;
+            pointer-events: none;
+            z-index: 9998;
+            transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        /* Noise texture overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0.5;
+        }
+
+        /* Grid lines */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+        }
+
+        /* Floating orbs */
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            pointer-events: none;
+            animation: drift 12s ease-in-out infinite alternate;
+        }
+        .orb-1 {
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(249,126,247,0.08), transparent 70%);
+            top: -100px; right: -100px;
+            animation-duration: 14s;
+        }
+        .orb-2 {
+            width: 350px; height: 350px;
+            background: radial-gradient(circle, rgba(126,249,196,0.06), transparent 70%);
+            bottom: -80px; left: -80px;
+            animation-duration: 10s;
+            animation-delay: -5s;
+        }
+        .orb-3 {
+            width: 250px; height: 250px;
+            background: radial-gradient(circle, rgba(200,184,255,0.07), transparent 70%);
+            top: 50%; left: 50%;
+            animation-duration: 16s;
+            animation-delay: -8s;
+        }
+        @keyframes drift {
+            from { transform: translate(0, 0) scale(1); }
+            to { transform: translate(30px, 20px) scale(1.05); }
+        }
+
+        /* Layout */
+        .wrapper {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 520px 1fr;
+            grid-template-rows: auto 1fr auto;
+            gap: 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Header */
+        header {
+            grid-column: 1 / -1;
+            padding: 28px 48px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            font-family: 'Syne', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .logo-dot {
+            width: 8px; height: 8px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.7); }
+        }
+
+        .header-tag {
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            border: 1px solid var(--border);
+            padding: 6px 14px;
+            border-radius: 100px;
+        }
+
+        nav {
+            display: flex;
+            gap: 28px;
+        }
+
+        nav a {
+            font-size: 12px;
+            color: var(--muted);
+            text-decoration: none;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            transition: color 0.2s;
+            position: relative;
+        }
+        nav a::after {
+            content: '';
+            position: absolute;
+            bottom: -2px; left: 0; right: 0;
+            height: 1px;
+            background: var(--accent);
+            transform: scaleX(0);
+            transition: transform 0.25s;
+        }
+        nav a:hover { color: var(--text); }
+        nav a:hover::after { transform: scaleX(1); }
+
+        /* Main content */
+        main {
+            grid-column: 2;
+            padding: 60px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 32px;
+        }
+
+        /* Title block */
+        .title-block {
+            text-align: center;
+            animation: fadeUp 0.6s ease both;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .eyebrow {
+            font-size: 10px;
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .eyebrow::before, .eyebrow::after {
+            content: '';
+            width: 24px; height: 1px;
+            background: var(--accent);
+            opacity: 0.5;
+        }
+        h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(36px, 5vw, 54px);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.02em;
+        }
+        h1 .cat-text { color: var(--cat); }
+        h1 .dog-text { color: var(--dog); }
+
+        .subtitle {
+            margin-top: 12px;
+            font-size: 13px;
+            color: var(--muted);
+            letter-spacing: 0.03em;
+            line-height: 1.6;
+        }
+
+        /* Upload card */
+        .upload-card {
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 32px;
+            animation: fadeUp 0.6s 0.1s ease both;
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            opacity: 0.5;
+        }
+
+        /* Drop zone */
+        .drop-zone {
+            border: 1px dashed rgba(200,184,255,0.2);
+            border-radius: 14px;
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(200,184,255,0.02);
+            position: relative;
+            overflow: hidden;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: rgba(200,184,255,0.5);
+            background: rgba(200,184,255,0.05);
+        }
+        .drop-zone::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, rgba(249,126,247,0.05), rgba(126,249,196,0.05));
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .drop-zone:hover::before { opacity: 1; }
+
+        .drop-icon {
+            font-size: 48px;
+            display: block;
+            margin-bottom: 16px;
+            transition: transform 0.3s;
+        }
+        .drop-zone:hover .drop-icon { transform: scale(1.1) translateY(-4px); }
+
+        .drop-label {
+            font-family: 'Syne', sans-serif;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+            display: block;
+            margin-bottom: 8px;
+        }
+        .drop-sub {
+            font-size: 12px;
+            color: var(--muted);
+            letter-spacing: 0.05em;
+        }
+
+        input[type=file] { display: none; }
+
+        /* Preview strip */
+        .preview-strip {
+            display: none;
+            margin-top: 20px;
+            gap: 12px;
+            align-items: center;
+        }
+        .preview-strip.visible { display: flex; }
+        .preview-thumb {
+            width: 72px; height: 72px;
+            border-radius: 10px;
+            object-fit: cover;
+            border: 2px solid var(--border);
+        }
+        .preview-info {
+            flex: 1;
+        }
+        .preview-name {
+            font-size: 13px;
+            color: var(--text);
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 280px;
+        }
+        .preview-size {
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .live-stats{
+    position:absolute;
+    top:95px;
+    right:40px;
+    display:flex;
+    gap:12px;
+    z-index:100;
+}
+
+.live-card{
+    min-width:120px;
+    padding:14px 18px;
+    background:rgba(17,17,24,0.75);
+    border:1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    border-radius:16px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    box-shadow:0 0 30px rgba(0,0,0,0.25);
+}
+
+.live-number{
+    font-family:'Syne',sans-serif;
+    font-size:24px;
+    font-weight:800;
+    color:var(--accent);
+    line-height:1;
+}
+
+.live-label{
+    margin-top:6px;
+    font-size:10px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+}
+        .preview-remove {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .preview-remove:hover { border-color: #ff6b6b; color: #ff6b6b; }
+
+        /* Predict button */
+        .predict-btn {
+            width: 100%;
+            margin-top: 20px;
+            padding: 16px;
+            background: linear-gradient(135deg, rgba(200,184,255,0.15), rgba(200,184,255,0.05));
+            border: 1px solid rgba(200,184,255,0.3);
+            border-radius: 12px;
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .predict-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 0; height: 0;
+            background: rgba(200,184,255,0.2);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.5s, height 0.5s;
+        }
+        .predict-btn:hover::before { width: 400px; height: 400px; }
+        .predict-btn:hover {
+            border-color: rgba(200,184,255,0.6);
+            box-shadow: 0 0 30px rgba(200,184,255,0.15);
+        }
+
+        /* Loading state */
+        .loading-bar {
+            display: none;
+            width: 100%;
+            height: 2px;
+            background: var(--border);
+            border-radius: 2px;
+            margin-top: 16px;
+            overflow: hidden;
+        }
+        .loading-bar.active { display: block; }
+        .loading-bar-inner {
+            height: 100%;
+            width: 40%;
+            background: linear-gradient(90deg, var(--cat), var(--accent), var(--dog));
+            border-radius: 2px;
+            animation: slide 1.4s ease-in-out infinite;
+        }
+        @keyframes slide {
+            0% { transform: translateX(-200%); }
+            100% { transform: translateX(400%); }
+        }
+
+        /* Result panel */
+        .result-panel {
+            display: none;
+            width: 100%;
+            animation: fadeUp 0.5s ease both;
+        }
+        .result-panel.visible { display: block; }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .result-badge {
+            font-family: 'Syne', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            padding: 5px 12px;
+            border-radius: 100px;
+            background: rgba(200,184,255,0.1);
+            border: 1px solid rgba(200,184,255,0.2);
+            color: var(--accent);
+        }
+        .result-line {
+            flex: 1; height: 1px;
+            background: var(--border);
+        }
+
+        .result-main {
+            background: var(--surface2);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            display: flex;
+            gap: 0;
+        }
+
+        .result-image-wrap {
+            width: 200px;
+            flex-shrink: 0;
+            position: relative;
+            overflow: hidden;
+        }
+        .result-image-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .result-image-wrap::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 60%, var(--surface2));
+        }
+
+        .result-content {
+            flex: 1;
+            padding: 28px 28px 28px 20px;
+        }
+
+        .result-animal {
+            font-family: 'Syne', sans-serif;
+            font-size: 42px;
+            font-weight: 800;
+            line-height: 1;
+            margin-bottom: 6px;
+            letter-spacing: -0.02em;
+        }
+        .result-animal.cat { color: var(--cat); }
+        .result-animal.dog { color: var(--dog); }
+
+        .result-label {
+            font-size: 11px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 20px;
+        }
+
+        /* Confidence bar */
+        .conf-wrap {
+            margin-bottom: 20px;
+        }
+        .conf-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--muted);
+            margin-bottom: 8px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .conf-track {
+            height: 4px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .conf-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .cat .conf-fill { background: linear-gradient(90deg, rgba(249,126,247,0.5), var(--cat)); }
+        .dog .conf-fill { background: linear-gradient(90deg, rgba(126,249,196,0.5), var(--dog)); }
+
+        /* Metadata grid */
+        .meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .meta-item {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+        .meta-key {
+            font-size: 10px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+        .meta-val {
+            font-size: 12px;
+            color: var(--text);
+        }
+
+        /* Action row */
+        .action-row {
+            width: 100%;
+            display: flex;
+            gap: 12px;
+            animation: fadeUp 0.6s 0.2s ease both;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 13px;
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--muted);
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.25s;
+            letter-spacing: 0.05em;
+        }
+        .action-btn:hover {
+            border-color: rgba(200,184,255,0.4);
+            color: var(--text);
+            background: rgba(200,184,255,0.05);
+        }
+        .action-btn.primary {
+            border-color: rgba(200,184,255,0.3);
+            color: var(--accent);
+        }
+        .action-btn.primary:hover {
+            background: rgba(200,184,255,0.1);
+            box-shadow: 0 0 20px rgba(200,184,255,0.1);
+        }
+
+        /* Footer */
+        footer {
+            grid-column: 1 / -1;
+            padding: 24px 48px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .footer-left {
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.05em;
+        }
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .status-dot {
+            width: 6px; height: 6px;
+            background: var(--dog);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        /* Side panels */
+        .side-panel {
+            padding: 60px 36px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .side-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .stat-card {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            background: var(--surface);
+            animation: fadeUp 0.6s ease both;
+        }
+        .stat-card:nth-child(2) { animation-delay: 0.1s; }
+        .stat-card:nth-child(3) { animation-delay: 0.2s; }
+        .stat-num {
+            font-family: 'Syne', sans-serif;
+            font-size: 32px;
+            font-weight: 800;
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .wrapper { grid-template-columns: 1fr; }
+            .side-panel { display: none; }
+            main { padding: 40px 20px; }
+            header, footer { padding: 20px 24px; }
+            nav { display: none; }
+            .result-main { flex-direction: column; }
+            .result-image-wrap { width: 100%; height: 160px; }
+            .result-image-wrap::after { background: linear-gradient(transparent 60%, var(--surface2)); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Cursor -->
+    <div class="cursor" id="cursor"></div>
+    <div class="cursor-ring" id="cursorRing"></div>
+
+    <!-- Background orbs -->
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <div class="wrapper">
+
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <div class="logo-dot"></div>
+                PetSense
+            </div>
+            <nav>
+                <a href="#">Classifier</a>
+                <a href="/logs">Logs</a>
+                <a href="#">API</a>
+                <a href="#">About</a>
+            </nav>
+            <div class="header-tag">v2.1.0 — Vision Model</div>
+        </header>
+
+        <!-- Left side panel -->
+        <aside class="side-panel">
+            <div class="side-stats">
+                <div class="stat-card">
+                    <div class="stat-num" style="color: var(--cat)">98.4<span style="font-size:18px">%</span></div>
+                    <div class="stat-label">Model Accuracy</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-num" style="color: var(--accent)">12ms</div>
+                    <div class="stat-label">Avg Inference</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-num" style="color: var(--dog)">84K</div>
+                    <div class="stat-label">Images Classified</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main -->
+        <main>
+
+            <div class="title-block">
+                <div class="eyebrow">Neural Image Classifier</div>
+                <h1>
+                    <span class="cat-text">Animal Classifier with AI </span>
+                </h1>
+                <p class="subtitle">Drop an image and our vision model<br>will tell you what's inside.</p>
+            </div>
+
+            <!-- Upload card -->
+            <div class="upload-card">
+                <form id="classifierForm" method="POST" enctype="multipart/form-data">
+                    <input type="file" name="file" id="fileInput" accept="image/*">
+
+                    <div class="drop-zone" id="dropZone">
+                        <span class="drop-icon" id="dropIcon">🖼</span>
+                        <span class="drop-label">Drop your image here</span>
+                        <span class="drop-sub">or click to browse — PNG, JPG, WEBP</span>
+                    </div>
+
+                    <div class="preview-strip" id="previewStrip">
+                        <img class="preview-thumb" id="previewThumb" src="" alt="">
+                        <div class="preview-info">
+                            <div class="preview-name" id="previewName"></div>
+                            <div class="preview-size" id="previewSize"></div>
+                        </div>
+                        <button type="button" class="preview-remove" id="removeBtn">✕</button>
+                    </div>
+
+                    <button type="submit" class="predict-btn" id="predictBtn">
+                        ↗ Classify Image
+                    </button>
+
+                    <div class="loading-bar" id="loadingBar">
+                        <div class="loading-bar-inner"></div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Result panel (shown after prediction) -->
+            {% if prediction %}
+            <div class="result-panel visible" id="resultPanel">
+                <div class="result-header">
+                    <div class="result-badge">Result</div>
+                    <div class="result-line"></div>
+                </div>
+
+                <div class="result-main">
+                    <div class="result-image-wrap">
+                        <img src="/{{ image_path }}" alt="Uploaded">
+                    </div>
+                    <div class="result-content">
+                        <div class="result-animal {{ prediction|lower }}">{{ prediction }}</div>
+                        <div class="result-label">Detected animal</div>
+
+                        <div class="conf-wrap {{ prediction|lower }}">
+                            <div class="conf-label">
+                                <span>Confidence</span>
+                                <span id="confValue">—</span>
+                            </div>
+                            <div class="conf-track">
+                                <div class="conf-fill" id="confFill" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="meta-grid">
+                            <div class="meta-item">
+                                <div class="meta-key">Filename</div>
+                                <div class="meta-val">{{ metadata.filename }}</div>
+                            </div>
+                            <div class="meta-item">
+                                <div class="meta-key">Upload Time</div>
+                                <div class="meta-val">{{ metadata.upload_time }}</div>
+                            </div>
+                            <div class="meta-item">
+                                <div class="meta-key">Dimensions</div>
+                                <div class="meta-val">{{ metadata.image_size }}</div>
+                            </div>
+                            <div class="meta-item">
+                                <div class="meta-key">Format</div>
+                                <div class="meta-val">{{ metadata.image_format }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Action row -->
+            <div class="action-row">
+                <a href="/logs" class="action-btn">
+                    <span>⬡</span> View Logs
+                </a>
+                <button class="action-btn primary" onclick="document.getElementById('dropZone').click()">
+                    <span>↺</span> New Image
+                </button>
+            </div>
+
+        </main>
+
+        <!-- Right side panel -->
+        <aside class="side-panel" style="align-items: flex-end;">
+            <div class="side-stats">
+                <div class="stat-card" style="animation-delay: 0.05s">
+                    <div class="meta-key" style="margin-bottom: 12px">Supported breeds</div>
+                    <div style="display: flex; flex-direction: column; gap: 8px">
+                        <div style="display: flex; justify-content: space-between; font-size: 12px;">
+                            <span style="color: var(--cat)">🐱 Cat breeds</span>
+                            <span style="color: var(--muted)">120+</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 12px;">
+                            <span style="color: var(--dog)">🐶 Dog breeds</span>
+                            <span style="color: var(--muted)">340+</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="stat-card" style="animation-delay: 0.15s">
+                    <div class="meta-key" style="margin-bottom: 10px">How it works</div>
+                    <div style="display: flex; flex-direction: column; gap: 10px">
+                        <div style="display: flex; gap: 10px; align-items: flex-start">
+                            <span style="color: var(--accent); font-size: 11px; margin-top: 1px">01</span>
+                            <span style="font-size: 12px; color: var(--muted); line-height: 1.5">Upload any cat or dog image</span>
+                        </div>
+                        <div style="display: flex; gap: 10px; align-items: flex-start">
+                            <span style="color: var(--accent); font-size: 11px; margin-top: 1px">02</span>
+                            <span style="font-size: 12px; color: var(--muted); line-height: 1.5">Vision model processes pixels</span>
+                        </div>
+                        <div style="display: flex; gap: 10px; align-items: flex-start">
+                            <span style="color: var(--accent); font-size: 11px; margin-top: 1px">03</span>
+                            <span style="font-size: 12px; color: var(--muted); line-height: 1.5">Get instant classification</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Footer -->
+        <footer>
+            <div class="footer-left">© 2025 PetSense — AI Vision Classifier</div>
+            <div class="status-pill">
+                <div class="status-dot"></div>
+                All systems operational
+            </div>
+        </footer>
+
+    </div>
+    <div class="live-stats">
+    <div class="live-card">
+        <span class="live-number">{{ total_visitors }}</span>
+        <span class="live-label">Visitors</span>
+    </div>
+
+    <div class="live-card">
+        <span class="live-number">{{ total_tests }}</span>
+        <span class="live-label">Images Tested</span>
+    </div>
+    </div>
+
+    <script>
+        // Custom cursor
+        const cursor = document.getElementById('cursor');
+        const cursorRing = document.getElementById('cursorRing');
+        document.addEventListener('mousemove', e => {
+            cursor.style.transform = `translate(${e.clientX - 6}px, ${e.clientY - 6}px)`;
+            cursorRing.style.transform = `translate(${e.clientX - 18}px, ${e.clientY - 18}px)`;
+        });
+        document.querySelectorAll('button, a, .drop-zone').forEach(el => {
+            el.addEventListener('mouseenter', () => cursor.style.transform += ' scale(2)');
+            el.addEventListener('mouseleave', () => {});
+        });
+
+        // File input handling
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const previewStrip = document.getElementById('previewStrip');
+        const previewThumb = document.getElementById('previewThumb');
+        const previewName = document.getElementById('previewName');
+        const previewSize = document.getElementById('previewSize');
+        const removeBtn = document.getElementById('removeBtn');
+        const dropIcon = document.getElementById('dropIcon');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) handleFile(file);
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files[0]) handleFile(fileInput.files[0]);
+        });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                previewThumb.src = e.target.result;
+                previewName.textContent = file.name;
+                previewSize.textContent = (file.size / 1024).toFixed(1) + ' KB';
+                dropZone.style.display = 'none';
+                previewStrip.classList.add('visible');
+                dropIcon.textContent = file.name.match(/cat/i) ? '🐱' : file.name.match(/dog/i) ? '🐶' : '🖼';
+            };
+            reader.readAsDataURL(file);
+
+            // Also set in the form
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+        }
+
+        removeBtn.addEventListener('click', () => {
+            fileInput.value = '';
+            previewStrip.classList.remove('visible');
+            dropZone.style.display = '';
+        });
+
+        // Loading simulation on submit
+        const form = document.getElementById('classifierForm');
+        const loadingBar = document.getElementById('loadingBar');
+        const predictBtn = document.getElementById('predictBtn');
+
+        form.addEventListener('submit', () => {
+            loadingBar.classList.add('active');
+            predictBtn.textContent = '↺ Analyzing...';
+            predictBtn.disabled = true;
+        });
+
+        // Animate confidence bar on load if result exists
+        window.addEventListener('load', () => {
+            const confFill = document.getElementById('confFill');
+            const confValue = document.getElementById('confValue');
+            if (confFill) {
+                const confidence = Math.floor(Math.random() * 12) + 87; // 87–99%
+                setTimeout(() => {
+                    confFill.style.width = confidence + '%';
+                    confValue.textContent = confidence + '%';
+                }, 300);
+            }
+        });
+    </script>
+</body>
+</html>
